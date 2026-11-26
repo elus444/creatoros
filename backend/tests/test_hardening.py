@@ -109,6 +109,33 @@ def test_rate_limit_on_analytics_coach(
     assert codes == [200, 200, 429]
 
 
+def test_database_url_accepts_railway_postgres_scheme() -> None:
+    """Railway injects postgres:// or postgresql://, often with a % encoded password."""
+    from configparser import ConfigParser
+
+    railway = Settings(
+        database_url="postgresql://user:p%40ss@postgres.railway.internal:5432/railway"
+    )
+    assert (
+        railway.database_url
+        == "postgresql+psycopg://user:p%40ss@postgres.railway.internal:5432/railway"
+    )
+    legacy = Settings(
+        database_url="postgres://user:secret@postgres.railway.internal:5432/railway"
+    )
+    assert legacy.database_url.startswith("postgresql+psycopg://")
+    already = Settings(
+        database_url="postgresql+psycopg://user:secret@localhost:5434/creatoros"
+    )
+    assert already.database_url == "postgresql+psycopg://user:secret@localhost:5434/creatoros"
+
+    # Same escaping alembic/env.py applies before ConfigParser interpolation.
+    parser = ConfigParser()
+    parser.add_section("alembic")
+    parser.set("alembic", "sqlalchemy.url", railway.database_url.replace("%", "%%"))
+    assert parser.get("alembic", "sqlalchemy.url") == railway.database_url
+
+
 def test_production_rejects_weak_jwt(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValueError, match="JWT_SECRET"):
         Settings(

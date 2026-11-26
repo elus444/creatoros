@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +21,22 @@ class Settings(BaseSettings):
         "postgresql+psycopg://creatoros:creatoros_dev_password@localhost:5434/creatoros"
     )
     redis_url: str = "redis://localhost:6379/0"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def normalize_database_url(cls, value: object) -> object:
+        """Accept the URL Railway injects as DATABASE_URL.
+
+        Railway sets ``postgres://`` or ``postgresql://``. Rewrite those to
+        ``postgresql+psycopg://`` so SQLAlchemy uses the psycopg 3 driver
+        this project pins.
+        """
+        if not isinstance(value, str):
+            return value
+        for prefix in ("postgresql+psycopg2://", "postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix) :]
+        return value
 
     jwt_secret: str = "change-me-to-a-long-random-secret-in-production"
     jwt_algorithm: str = "HS256"

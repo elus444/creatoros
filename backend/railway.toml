@@ -1,0 +1,5 @@
+# Point the backend service's config-as-code path at /backend/railway.toml.
+# Railway does not follow the service Root Directory when looking for this file.
+[deploy]
+healthcheckPath = "/health"
+healthcheckTimeout = 120

@@ -29,9 +29,12 @@ EXPOSE 8000
 
 # Health check (uses stdlib only — "requests" is not a project dependency).
 # Binds to whatever port the process actually listens on (PORT if set).
+# Liveness only. /api/v1/health opens a database session, so a slow or
+# briefly unreachable Postgres fails the probe and Railway drops the deploy.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-  CMD sh -c 'python -c "import urllib.request as u; u.urlopen(\"http://localhost:${PORT:-8000}/api/v1/health\", timeout=5)"'
+  CMD sh -c 'python -c "import urllib.request as u; u.urlopen(\"http://localhost:${PORT:-8000}/health\", timeout=5)"'
 
 # Run migrations then start. $PORT is injected by the platform (e.g. Railway);
-# defaults to 8000 for local/docker-compose use.
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# defaults to 8000 for local/docker-compose use. exec replaces the shell so
+# the platform's stop signal reaches uvicorn.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
